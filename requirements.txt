@@ -1,0 +1,3 @@
+# PC: mqtt_to_influx.py (root .venv)
+paho-mqtt==2.1.0
+influxdb-client==1.50.0

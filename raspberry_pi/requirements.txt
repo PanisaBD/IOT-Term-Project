@@ -1,0 +1,11 @@
+# Raspberry Pi 5 (Raspberry Pi OS Bookworm)
+# picamera2, libcamera and lgpio come from apt, not pip:
+#   sudo apt install -y python3-picamera2 python3-lgpio
+# Create the venv with system packages so it can see them:
+#   python3 -m venv --system-site-packages .venv
+ultralytics
+opencv-python-headless
+numpy
+paho-mqtt>=2.0
+gpiozero
+requests
