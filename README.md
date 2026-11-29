@@ -48,9 +48,8 @@ IOT-Server/
 ├── test_detection.json       sample MQTT payload for testing
 │
 ├── esp32/smart_home_esp32/   ESP32 - open in the ARDUINO IDE
-│   ├── smart_home_esp32.ino  sensor node: DHT22, MQ-9, RC522, LCD, servo, WiFi + MQTT
-│   ├── secrets.example.h     template for WiFi + MQTT passwords
-│   └── secrets.h             (not in git) your real passwords - copy from secrets.example.h
+│   └── smart_home_esp32.ino  sensor node: DHT22, MQ-9, RC522, LCD, servo, WiFi + MQTT
+│                             (WiFi + MQTT settings are at the top of the file)
 │
 ├── raspberry_pi/             Raspberry Pi 5 - Python, runs ON THE PI
 │   ├── security_monitor.py   main program: IR + ultrasonic wake the camera, YOLO detection,
@@ -85,7 +84,7 @@ IOT-Server/
     └── src/api.js            calls to the backend
 ```
 
-Not in git (see `.gitignore`): `.env`, `pi.env`, `secrets.h`, `faces/` (face photos), `storage/` (camera images), virtual environments, `node_modules`.
+Not in git (see `.gitignore`): `.env`, `pi.env`, `faces/` (face photos), `storage/` (camera images), virtual environments, `node_modules`.
 
 ## How to run
 
@@ -129,7 +128,7 @@ Wiring: HW-201 OUT → GPIO17, HC-SR04 Trig → GPIO23, Echo → GPIO24 (through
 1. Arduino IDE → Boards Manager: install **esp32 by Espressif**, select **ESP32 Dev Module**.
 2. Library Manager: **PubSubClient**, **ArduinoJson** (v7), **DHT sensor library** + **Adafruit Unified Sensor**,
    **ESP32Servo**, **MFRC522** (GithubCommunity), **LiquidCrystal I2C** (Frank de Brabander).
-3. In `esp32/smart_home_esp32/`, copy `secrets.example.h` to `secrets.h` and fill in WiFi (2.4 GHz) and MQTT.
+3. At the top of `smart_home_esp32.ino` (section 0), set WiFi (2.4 GHz) and the MQTT host / login.
 4. Open `smart_home_esp32.ino`, add your card UID to `AUTHORIZED_UIDS`, click **Upload**
    (hold **BOOT** if it says "Wrong boot mode"). Wiring is listed at the top of the sketch.
 
@@ -166,7 +165,7 @@ Wiring: HW-201 OUT → GPIO17, HC-SR04 Trig → GPIO23, Echo → GPIO24 (through
 | Problem | Fix |
 |---|---|
 | Pi stuck at "Waiting for the PC" | backend not running or crashed - check the "Backend :8000" window, PC IP in `pi.env` |
-| ESP32 `MQTT: failed, state 5` | wrong MQTT user/password in `secrets.h` |
+| ESP32 `MQTT: failed, state 5` | wrong MQTT user/password at the top of the `.ino` |
 | ESP32 `MQTT: failed, state -2` | wrong PC IP, or Windows Firewall blocks port 1883 |
 | Dashboard values don't change | hard refresh (Ctrl+Shift+R); check `mqtt_to_influx.py` window shows `Saved to InfluxDB` |
 | `KeyError: 'INFLUX_TOKEN'` | start the bridge with `start_pc.ps1` (it loads `.env`) |

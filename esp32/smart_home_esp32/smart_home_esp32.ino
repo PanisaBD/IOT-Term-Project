@@ -52,13 +52,20 @@
 #include <LiquidCrystal_I2C.h>
 
 // ========================================
-// 0. WIFI + MQTT SETTINGS
+// 0. WIFI + MQTT SETTINGS (this file holds passwords)
 // ========================================
 
-// WIFI_SSID, WIFI_PASSWORD, MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASS live in
-// secrets.h (same folder, opens as a tab in the Arduino IDE). It is not
-// committed to git. To set up: copy secrets.example.h to secrets.h and fill it in.
-#include "secrets.h"
+// 2.4 GHz network only (the ESP32 cannot join 5 GHz). Must be the same network as the PC.
+#define WIFI_SSID      "Photo..."
+#define WIFI_PASSWORD  "00620206"
+
+// PC running Mosquitto (same as SERVER_HOST in the Pi's pi.env)
+#define MQTT_HOST      "10.65.173.155"
+#define MQTT_PORT      1883
+
+// Same login as MQTT_USER / MQTT_PASSWORD in C:\IOT-Server\web_backend\.env
+#define MQTT_USER      "iot_pi"
+#define MQTT_PASS      "yoguruto"
 
 const char *DEVICE_ID = "esp32-node-1";   // stored as the "device" tag in InfluxDB
 
