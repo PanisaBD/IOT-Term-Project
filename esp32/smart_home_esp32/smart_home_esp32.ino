@@ -3,17 +3,17 @@
 
   Sensors  : DHT22 (temp/humidity), MQ-9 (CO / flammable gas, analog + digital),
              RC522 RFID reader (SPI)
-  Actuators: SG90 servo (door lock), relay (fan)
+  Actuator : SG90 servo (door lock)
   Display  : 16x2 LCD with I2C backpack (the project's I2C device)
   Network  : WiFi + MQTT to Mosquitto on the PC -> mqtt_to_influx.py -> InfluxDB
 
   MQTT topics
     publish   iot/sensors/environment  temperature, humidity, gas   (every 5 s + on gas change)
     publish   iot/access/rfid          every card scan (uid, granted)
-    publish   iot/actuators/status     door / fan state (on every change)
+    publish   iot/actuators/status     door lock state (on every change)
     subscribe iot/actuators/door/set   {"action":"unlock"} or {"action":"lock"}
 
-  Works offline too: if WiFi or the PC is down, the LCD, RFID door, fan and gas
+  Works offline too: if WiFi or the PC is down, the LCD, RFID door and gas
   alert keep working and it reconnects every 5 s without blocking.
 
   Local event log: the last 30 events are kept in memory.
@@ -34,7 +34,6 @@
             DO -> GPIO25   } both through a divider: 10k from the sensor pin,
             AO -> GPIO33   } 20k to GND, ESP32 pin at the middle (5V -> 3.3V)
     Servo   red VIN (5V), brown GND, orange -> GPIO13
-    Relay   VCC VIN (5V), GND, IN -> GPIO26
 
   Libraries (Tools > Manage Libraries)
     PubSubClient (Nick O'Leary), ArduinoJson (Benoit Blanchon, v7),
@@ -95,7 +94,6 @@ const unsigned long RECONNECT_INTERVAL = 5000;
 #define LCD_ROWS       2
 
 #define SERVO_PIN      13
-#define RELAY_PIN      26
 
 // ========================================
 // 2. SETTINGS
@@ -106,10 +104,6 @@ const int LOCK_POSITION = 0;
 const int UNLOCK_POSITION = 90;
 const unsigned long UNLOCK_DURATION = 5000;
 
-// Fan (relay) with hysteresis
-const float FAN_ON_TEMP = 30.0;
-const float FAN_OFF_TEMP = 28.0;
-const bool RELAY_ACTIVE_LOW = true;   // most blue relay boards switch on LOW
 
 // MQ-9
 // Gas is decided from the analog voltage (AO). Watch "MQ-9 ... V" in the
@@ -148,7 +142,6 @@ PubSubClient mqtt(wifiClient);
 unsigned long lastWifiAttempt = 0;
 unsigned long lastMqttAttempt = 0;
 
-bool fanOn = false;
 bool doorUnlocked = false;
 bool gasDanger = false;
 float lastGasVoltage = 0.0;
@@ -224,7 +217,6 @@ void publishActuatorStatus(const char *reason) {
   JsonDocument doc;
   doc["device"] = DEVICE_ID;
   doc["door_unlocked"] = doorUnlocked;
-  doc["fan_on"] = fanOn;
   doc["reason"] = reason;
   publishJson(TOPIC_ACTUATOR, doc);
 }
@@ -248,7 +240,7 @@ void lcdMessage(const String &line1, const String &line2) {
   lcdMessageUntil = millis() + LCD_MESSAGE_MS;
 }
 
-// Normal screen:  "T:25.3C H:61%"  /  "Gas:OK Fan:OFF"
+// Normal screen:  "T:25.3C H:61%"  /  "Gas:OK  LOCKED"
 // Gas alert screen (takes priority): "!! GAS ALERT !!" / "MQ-9 1.85V"
 void lcdStatus() {
   if (millis() < lcdMessageUntil) return;
@@ -267,8 +259,7 @@ void lcdStatus() {
   }
 
   String gasText = !gasWarmedUp ? "WARM" : "OK";
-  String line2 = "Gas:" + gasText + " Fan:" + (fanOn ? "ON" : "OFF");
-  if (doorUnlocked) line2 = "Gas:" + gasText + " DOOR OPEN";
+  String line2 = "Gas:" + gasText + (doorUnlocked ? " DOOR OPEN" : "  LOCKED");
 
   lcdLine(0, line1);
   lcdLine(1, line2);
@@ -277,18 +268,6 @@ void lcdStatus() {
 // ========================================
 // 6. ACTUATORS
 // ========================================
-
-void controlFan(bool state, const char *reason) {
-  fanOn = state;
-  if (RELAY_ACTIVE_LOW) {
-    digitalWrite(RELAY_PIN, state ? LOW : HIGH);
-  } else {
-    digitalWrite(RELAY_PIN, state ? HIGH : LOW);
-  }
-  logEvent(String("Fan ") + (state ? "ON" : "OFF") + " (" + reason + ", " +
-           String(lastTemperature, 1) + " C)");
-  publishActuatorStatus(reason);
-}
 
 void lockDoor(const char *reason) {
   doorServo.write(LOCK_POSITION);
@@ -443,7 +422,7 @@ void printStatus() {
   const char *gasNote = !gasWarmedUp ? " | warming up" : (gasDanger ? " | WARNING: GAS DETECTED" : "");
   Serial.printf("MQ-9: raw %d | %.2f V (alert >= %.2f V) | DO %s%s\n", lastGasRaw, lastGasVoltage,
                 GAS_ALERT_VOLTAGE, lastGasDigital == HIGH ? "HIGH" : "LOW", gasNote);
-  Serial.printf("Fan: %s | Door: %s\n", fanOn ? "ON" : "OFF", doorUnlocked ? "UNLOCKED" : "LOCKED");
+  Serial.printf("Door: %s\n", doorUnlocked ? "UNLOCKED" : "LOCKED");
   Serial.printf("WiFi: %s | MQTT: %s\n",
                 WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "not connected",
                 mqtt.connected() ? "connected" : "not connected");
@@ -459,16 +438,6 @@ void readSensors() {
   }
 
   printStatus();
-
-  // Fan control with hysteresis (30 C on, 28 C off)
-  if (dhtOk) {
-    if (temperature >= FAN_ON_TEMP && !fanOn) {
-      controlFan(true, "temperature_high");
-    } else if (temperature <= FAN_OFF_TEMP && fanOn) {
-      controlFan(false, "temperature_normal");
-    }
-  }
-
   lcdStatus();
 
   // Field names match the web app (sensors.js) and mqtt_to_influx.py
@@ -482,7 +451,6 @@ void readSensors() {
   doc["gas_voltage"] = round(lastGasVoltage * 100) / 100.0;
   doc["gasDanger"] = gasDanger;
   doc["gas_warmed_up"] = gasWarmedUp;
-  doc["fan_on"] = fanOn;
   doc["door_unlocked"] = doorUnlocked;
   publishJson(TOPIC_ENV, doc);
 }
@@ -581,10 +549,6 @@ void setup() {
   Serial.setTimeout(50);
   delay(200);
 
-  // Relay off before the pin becomes an output (no click at boot)
-  digitalWrite(RELAY_PIN, RELAY_ACTIVE_LOW ? HIGH : LOW);
-  pinMode(RELAY_PIN, OUTPUT);
-
   pinMode(MQ9_DO_PIN, INPUT);
   analogReadResolution(12);
   analogSetPinAttenuation(MQ9_AO_PIN, ADC_11db);   // 0-3.3 V range
@@ -624,7 +588,7 @@ void setup() {
   Serial.println("LCD: ready (I2C 16/17)");
   Serial.println("DHT22: ready");
   Serial.println("MQ-9: warming up (~3 min)");
-  Serial.println("Servo + relay: ready");
+  Serial.println("Servo: ready");
   Serial.println("Commands: log | status | unlock | lock | clear");
 
   WiFi.mode(WIFI_STA);

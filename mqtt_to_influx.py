@@ -36,7 +36,7 @@ TOPIC_MEASUREMENTS = {
     "iot/sensors/distance": "distance",           # HC-SR04 distance + approach speed
     "iot/alerts/approach": "approach_alert",      # someone walking towards the door
     "iot/access/rfid": "rfid_access",             # ESP32 PN532 card scans (granted / denied)
-    "iot/actuators/status": "actuator_status",    # ESP32 door servo + fan relay state
+    "iot/actuators/status": "actuator_status",    # ESP32 door servo lock state
     "iot/cloud/rekognition": "cloud_analysis",    # AWS Rekognition result for each S3 image
 }
 

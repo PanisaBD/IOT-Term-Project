@@ -6,7 +6,7 @@ An IoT system with three devices:
 
 | Device | Runs | Role |
 |---|---|---|
-| **ESP32** (sensor node) | `.ino` sketch, uploaded with the **Arduino IDE** | DHT22, MQ-9 gas, RC522 RFID, I2C LCD, servo door lock, fan relay |
+| **ESP32** (sensor node) | `.ino` sketch, uploaded with the **Arduino IDE** | DHT22, MQ-9 gas, RC522 RFID, I2C LCD, servo door lock |
 | **Raspberry Pi 5** (gateway) | **Python** scripts in `raspberry_pi/` | HC-SR04 ultrasonic, HW-201 IR, Pi Camera + YOLO person detection |
 | **PC** (on-premise server) | Python + Node.js, started with `start_pc.ps1` | Mosquitto MQTT broker, InfluxDB, FastAPI backend, React dashboard, AWS S3 + Rekognition |
 
@@ -26,7 +26,7 @@ Pi 5 ── HTTP image upload ─▶ FastAPI ─▶ AWS S3 ─▶ AWS Rekognitio
 |---|---|---|
 | `iot/sensors/environment` | ESP32 | temperature, humidity, gas level, gas alarm (every 5 s) |
 | `iot/access/rfid` | ESP32 | every RFID card scan (uid, granted / denied) |
-| `iot/actuators/status` | ESP32 | door lock + fan relay state on every change |
+| `iot/actuators/status` | ESP32 | door lock state on every change |
 | `iot/actuators/door/set` | dashboard / any client → ESP32 | remote `{"action":"unlock"}` / `{"action":"lock"}` |
 | `iot/sensors/ir` | Pi | HW-201 object in front of the door |
 | `iot/sensors/distance` | Pi | HC-SR04 distance (1 s while active, 10 s idle) |
@@ -48,7 +48,7 @@ IOT-Server/
 ├── test_detection.json       sample MQTT payload for testing
 │
 ├── esp32/smart_home_esp32/   ESP32 - open in the ARDUINO IDE
-│   ├── smart_home_esp32.ino  sensor node: DHT22, MQ-9, RC522, LCD, servo, relay, WiFi + MQTT
+│   ├── smart_home_esp32.ino  sensor node: DHT22, MQ-9, RC522, LCD, servo, WiFi + MQTT
 │   ├── secrets.example.h     template for WiFi + MQTT passwords
 │   └── secrets.h             (not in git) your real passwords - copy from secrets.example.h
 │
