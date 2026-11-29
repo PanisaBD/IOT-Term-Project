@@ -1,0 +1,5 @@
+# Normalize line endings; shell scripts must stay LF to run on the Raspberry Pi
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.env.example text eol=lf

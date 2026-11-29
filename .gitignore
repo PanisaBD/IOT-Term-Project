@@ -1,0 +1,35 @@
+# ---- secrets (never commit) ----
+.env
+*.env
+secrets.h
+
+# ---- personal data ----
+# residents' face photos for Rekognition
+faces/
+# camera captures + image index
+storage/
+images/
+captured_images/
+annotated_images/
+*.db
+
+# ---- Python ----
+.venv/
+venv/
+__pycache__/
+*.pyc
+# YOLO weights (downloaded automatically)
+*.pt
+logs/
+*.log
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+
+# ---- editors / OS ----
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+.DS_Store
