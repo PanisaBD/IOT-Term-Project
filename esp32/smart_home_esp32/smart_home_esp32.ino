@@ -106,9 +106,12 @@ const unsigned long RECONNECT_INTERVAL = 5000;
 // 2. SETTINGS
 // ========================================
 
-// Door
-const int LOCK_POSITION = 0;
+// Door (SG90 can only go 0-180 degrees, so 90 is the middle)
+//   UNLOCK = 90  : arm points straight, door free
+//   LOCK   = 180 : arm swings 90 degrees to the OTHER side to block the door
+// If it now swings to the wrong side, set LOCK_POSITION = 0.
 const int UNLOCK_POSITION = 90;
+const int LOCK_POSITION = 180;
 const unsigned long UNLOCK_DURATION = 5000;
 
 
