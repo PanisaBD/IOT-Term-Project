@@ -35,6 +35,7 @@ from picamera2 import Picamera2
 
 PREVIEW_SIZE = (640, 480)   # same as security_monitor.py
 MAX_FRAME_US = 33333
+ROTATION = cv2.ROTATE_90_COUNTERCLOCKWISE   # same as security_monitor.py (None = no rotation)
 
 
 def main() -> None:
@@ -76,6 +77,8 @@ def main() -> None:
     try:
         for i in range(1, args.count + 1):
             frame = picam2.capture_array()   # BGR order (RGB888 in Picamera2 = OpenCV order)
+            if ROTATION is not None:
+                frame = cv2.rotate(frame, ROTATION)
             name = f"{tag}_{datetime.now():%Y%m%d_%H%M%S_%f}"[:-3] + ".jpg"
             cv2.imwrite(str(out_dir / name), frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
             print(f"  [{i}/{args.count}] {name}")

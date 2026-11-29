@@ -139,7 +139,7 @@ def main() -> None:
         print("WARNING: you need BOTH classes for precision / specificity to mean anything")
 
     model = YOLO(args.model)
-    warm = np.zeros((480, 640, 3), np.uint8)
+    warm = np.zeros((640, 480, 3), np.uint8)   # portrait, like the rotated camera frames
     for _ in range(3):   # warm-up, not timed
         model.predict(warm, imgsz=args.imgsz, classes=[0], device="cpu", verbose=False)
 

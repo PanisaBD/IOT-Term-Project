@@ -95,6 +95,15 @@ JPEG_QUALITY = 90
 # Sharper: 16666 (1/60 s) - photos get darker / noisier in a dim room.
 MAX_FRAME_US = 33333
 
+# The camera is mounted sideways: rotate every image 90 degrees to the left
+# (counter-clockwise) before YOLO sees it and before it is saved.
+# Other options: cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_180, or None for no rotation.
+ROTATION = cv2.ROTATE_90_COUNTERCLOCKWISE
+
+
+def rotate(image):
+    return cv2.rotate(image, ROTATION) if ROTATION is not None else image
+
 CONFIDENCE_THRESHOLD = 0.35
 CAPTURE_COOLDOWN = 5
 MODEL_SIZE = 416
@@ -363,7 +372,7 @@ upload_thread.start()
 print("Loading YOLO26n model...")
 model = YOLO("yolo26n.pt")
 # Warm-up so the first real trigger isn't slowed by model initialisation
-model.predict(np.zeros((PREVIEW_SIZE[1], PREVIEW_SIZE[0], 3), dtype=np.uint8),
+model.predict(rotate(np.zeros((PREVIEW_SIZE[1], PREVIEW_SIZE[0], 3), dtype=np.uint8)),
               imgsz=MODEL_SIZE, device="cpu", verbose=False)
 print("YOLO model loaded!")
 
@@ -417,7 +426,7 @@ try:
             was_active = True
 
         loop_start = time.perf_counter()
-        frame = picam2.capture_array()
+        frame = rotate(picam2.capture_array())
 
         inference_start = time.perf_counter()
         results = model.predict(
@@ -462,7 +471,10 @@ try:
             print(f"\n[HUMAN DETECTED] People: {human_count} - capturing photo...")
 
             try:
-                picam2.switch_mode_and_capture_file(still_config, original_path)
+                # Capture the high-res photo as an array so it can be rotated before saving
+                photo = rotate(picam2.switch_mode_and_capture_array(still_config))
+                if not cv2.imwrite(original_path, photo, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY]):
+                    raise RuntimeError("cv2.imwrite failed")
             except Exception as error:
                 print(f"High-resolution capture failed: {error}")
                 original_path = None
