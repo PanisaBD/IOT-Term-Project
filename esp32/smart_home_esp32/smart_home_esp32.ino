@@ -129,12 +129,18 @@ const unsigned long RFID_REPEAT_MS = 3000;   // ignore the same card held on the
 const unsigned long LCD_MESSAGE_MS = 3000;   // how long access messages stay on screen
 const unsigned long RFID_HEALTH_MS = 10000;  // check that the RC522 still answers every 10 s
 
-// Authorized cards (format printed in the Serial Monitor, e.g. "A3 7B 21 9C")
-const char *AUTHORIZED_UIDS[] = {
-  "A3 7B 21 9C",
-  "B0 5F 11 5F",
+// Residents' cards: UID (as printed in the Serial Monitor) + a short name
+// shown on the indoor LCD, e.g. "Yogurt is home". Keep names <= 8 letters.
+struct Resident {
+  const char *uid;
+  const char *name;
 };
-const int AUTHORIZED_COUNT = sizeof(AUTHORIZED_UIDS) / sizeof(AUTHORIZED_UIDS[0]);
+const Resident RESIDENTS[] = {
+  {"B0 5F 11 5F", "Yogurt"},
+  {"A3 7B 21 9C", "Guest"},
+};
+const int RESIDENT_COUNT = sizeof(RESIDENTS) / sizeof(RESIDENTS[0]);
+const unsigned long LCD_WARNING_MS = 8000;   // unknown-card warning stays longer
 
 // ========================================
 // 3. OBJECTS AND STATE
@@ -240,23 +246,30 @@ void lcdLine(uint8_t row, const String &text) {
   lcd.print(line);
 }
 
-// Temporary message (card scans), then back to the status screen
-void lcdMessage(const String &line1, const String &line2) {
+// Temporary message (door events), then back to the status screen
+void lcdMessageFor(const String &line1, const String &line2, unsigned long durationMs) {
+  if (gasDanger) return;   // keep the gas alert on screen
   lcdLine(0, line1);
   lcdLine(1, line2);
-  lcdMessageUntil = millis() + LCD_MESSAGE_MS;
+  lcdMessageUntil = millis() + durationMs;
+}
+
+void lcdMessage(const String &line1, const String &line2) {
+  lcdMessageFor(line1, line2, LCD_MESSAGE_MS);
 }
 
 // Normal screen:  "T:25.3C H:61%"  /  "Gas:OK  LOCKED"
 // Gas alert screen (takes priority): "!! GAS ALERT !!" / "MQ-9 1.85V"
 void lcdStatus() {
-  if (millis() < lcdMessageUntil) return;
-
+  // Gas alert always wins, even over a door message
   if (gasDanger) {
+    lcdMessageUntil = 0;
     lcdLine(0, "!! GAS ALERT !!");
     lcdLine(1, "MQ-9 " + String(lastGasVoltage, 2) + "V");
     return;
   }
+
+  if (millis() < lcdMessageUntil) return;
 
   String line1;
   if (isnan(lastTemperature)) {
@@ -295,6 +308,7 @@ void unlockDoor(const char *reason) {
 void updateDoorLock() {
   if (doorUnlocked && millis() - unlockTime >= UNLOCK_DURATION) {
     lockDoor("auto_lock");
+    lcdMessage("Front door", "locked again");
   }
 }
 
@@ -313,11 +327,12 @@ String getCardUID() {
   return uid;
 }
 
-bool isAuthorized(const String &uid) {
-  for (int i = 0; i < AUTHORIZED_COUNT; i++) {
-    if (uid == AUTHORIZED_UIDS[i]) return true;
+// Name of the resident who owns this card, or "" if the card is unknown
+String residentName(const String &uid) {
+  for (int i = 0; i < RESIDENT_COUNT; i++) {
+    if (uid == RESIDENTS[i].uid) return String(RESIDENTS[i].name);
   }
-  return false;
+  return "";
 }
 
 // The RC522 can lock up (loose wire, power dip when the servo moves) and then
@@ -351,20 +366,38 @@ void checkRFID() {
   lastCardUID = scannedUID;
   lastCardTime = millis();
 
-  bool granted = isAuthorized(scannedUID);
-  logEvent("Card " + scannedUID + (granted ? " -> ACCESS GRANTED" : " -> ACCESS DENIED"));
+  String name = residentName(scannedUID);
+  bool granted = name.length() > 0;
+  if (granted) {
+    logEvent("Card " + scannedUID + " (" + name + ") -> ACCESS GRANTED");
+  } else {
+    logEvent("Card " + scannedUID + " -> ACCESS DENIED");
+  }
 
   JsonDocument doc;
   doc["device"] = DEVICE_ID;
   doc["uid"] = scannedUID;
   doc["granted"] = granted;
+  doc["name"] = granted ? name : String("unknown");
   publishJson(TOPIC_RFID, doc);
 
+  // The LCD is inside the house: tell the residents who came in,
+  // and warn them when a stranger tries a card at the front door.
+  static unsigned long deniedTimes[3] = {0, 0, 0};
   if (granted) {
-    lcdMessage("Access Granted", "Door unlocked");
+    lcdMessage(name + " is home", "Front door open");
     unlockDoor("rfid");
   } else {
-    lcdMessage("Access Denied", scannedUID);
+    // remember the last 3 failed attempts
+    deniedTimes[0] = deniedTimes[1];
+    deniedTimes[1] = deniedTimes[2];
+    deniedTimes[2] = millis();
+    bool repeated = deniedTimes[0] != 0 && deniedTimes[2] - deniedTimes[0] < 60000;
+    if (repeated) {
+      lcdMessageFor("!! WARNING !!", "3 tries at door", LCD_WARNING_MS);
+    } else {
+      lcdMessageFor("Unknown card at", "the front door!", LCD_WARNING_MS);
+    }
   }
 }
 
@@ -476,7 +509,7 @@ void onMqttMessage(char *topic, byte *payload, unsigned int length) {
   if (strcmp(topic, TOPIC_DOOR_SET) == 0) {
     const char *action = doc["action"] | "";
     if (strcmp(action, "unlock") == 0) {
-      lcdMessage("Remote unlock", "Door unlocked");
+      lcdMessage("Door opened", "from the app");
       unlockDoor("remote");
     } else if (strcmp(action, "lock") == 0) {
       lockDoor("remote");
@@ -534,7 +567,7 @@ void handleSerialCommands() {
   } else if (cmd == "status") {
     printStatus();
   } else if (cmd == "unlock") {
-    lcdMessage("Manual unlock", "Door unlocked");
+    lcdMessage("Front door open", "(manual)");
     unlockDoor("serial");
   } else if (cmd == "lock") {
     lockDoor("serial");

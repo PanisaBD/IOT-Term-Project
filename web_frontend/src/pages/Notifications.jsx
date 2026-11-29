@@ -83,7 +83,11 @@ export default function Notifications() {
           >
             <span className="icon icon--text" aria-hidden="true">{s.granted ? "🔓" : "⛔"}</span>
             <div>
-              <p className="notif-title">{s.granted ? "Access granted — door unlocked" : "Access denied"}</p>
+              <p className="notif-title">
+                {s.granted
+                  ? `${s.name && s.name !== "unknown" ? s.name : "A resident"} came home — door unlocked`
+                  : "Unknown card tried at the front door"}
+              </p>
               <p className="notif-sub">
                 {fmtDateTime(toDate(s.time))} · card <span className="mono">{s.uid}</span>
               </p>

@@ -302,6 +302,7 @@ def get_access(
                 "time": serialize_value(record.values.get("_time")),
                 "device": record.values.get("device"),
                 "uid": record.values.get("uid"),
+                "name": record.values.get("name"),
                 "granted": record.values.get("granted"),
             }
             for table in tables
