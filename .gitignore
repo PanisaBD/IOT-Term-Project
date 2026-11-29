@@ -11,6 +11,9 @@ storage/
 images/
 captured_images/
 annotated_images/
+# evaluation frames + reports (photos of people)
+eval_data/
+eval_report/
 *.db
 
 # ---- Python ----

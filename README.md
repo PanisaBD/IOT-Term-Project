@@ -57,6 +57,8 @@ IOT-Server/
 │   │                         approach alerts, MQTT publishing
 │   ├── camera_detection.py   older camera-only version (no IR / ultrasonic)
 │   ├── image_uploader.py     uploads captured photos to the PC backend (with retry queue)
+│   ├── collect_test_frames.py  records labelled test frames (person / no_person) for evaluation
+│   ├── evaluate_yolo.py      YOLO accuracy, precision, recall, FPS + success / failure examples
 │   ├── start_pi.sh           start / stop / status / logs helper (also starts image_server.py,
 │   │                         which is on the Pi but not yet in this repo)
 │   ├── requirements.txt      Pi Python packages
