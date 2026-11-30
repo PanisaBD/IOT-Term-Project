@@ -10,26 +10,20 @@
 // whatever the Pi / ESP32 names the field.
 // ===========================================================
 
-// MQ-9 thresholds - keep in sync with GAS_ALERT_VOLTAGE / GAS_CLEAR_VOLTAGE in the ESP32 sketch
-const GAS_ALERT_V = 1.2;
-const GAS_RISING_V = 0.9;
-
-/** Turns the raw MQ-9 reading into something a resident understands. */
+/**
+ * Turns the MQ-9 reading into something a resident understands.
+ * The ESP32 decides gas from the module's digital output (DO) only,
+ * so the card follows gasDanger; the analog voltage is not used.
+ */
 function gasStatus(fields) {
-  const v = fields.gas_voltage;
-  if (v === undefined || v === null) return null;
-  const reading = `Sensor ${Number(v).toFixed(2)} V`;
+  if (fields.gasDanger === undefined || fields.gasDanger === null) return null;
   if (fields.gas_warmed_up === false) {
-    return { text: "Starting…", tone: "muted", detail: "Sensor warming up (~3 min)" };
+    return { text: "Starting…", tone: "muted", detail: "Gas sensor warming up (~1 min)" };
   }
   if (isOn(fields.gasDanger)) {
-    return { text: "DANGER", tone: "danger", detail: `Gas / CO detected — open windows, leave the room · ${reading}` };
+    return { text: "DANGER", tone: "danger", detail: "Gas / CO detected — open windows, leave the room" };
   }
-  if (v >= GAS_RISING_V) {
-    const pct = Math.round(Math.min(100, (v / GAS_ALERT_V) * 100));
-    return { text: "Rising", tone: "warn", detail: `Gas level at ${pct}% of the alarm limit · ${reading}` };
-  }
-  return { text: "Safe", tone: "ok", detail: `Air is clean, no gas detected · ${reading}` };
+  return { text: "Safe", tone: "ok", detail: "Air is clean, no gas detected" };
 }
 
 /** Numeric readings shown as stat cards on the Home page. */
@@ -57,7 +51,7 @@ export const STAT_SENSORS = [
     label: "Gas / CO level",
     iconText: "💨",
     measurement: "environment",
-    fields: ["gas_voltage"],
+    fields: ["gasDanger"],
     status: gasStatus,
   },
   {

@@ -1,7 +1,7 @@
 /*
   ESP32 sensor node - Smart Home
 
-  Sensors  : DHT22 (temp/humidity), MQ-9 (CO / flammable gas, analog + digital),
+  Sensors  : DHT22 (temp/humidity), MQ-9 (CO / flammable gas, digital DO alarm),
              RC522 RFID reader (SPI)
   Actuator : SG90 servo (door lock)
   Display  : 16x2 LCD with I2C backpack (the project's I2C device)
@@ -115,16 +115,18 @@ const int LOCK_POSITION = 180;
 const unsigned long UNLOCK_DURATION = 5000;
 
 
-// MQ-9
-// Gas is decided from the analog voltage (AO). Watch "MQ-9 ... V" in the
-// Serial Monitor and adjust GAS_ALERT_VOLTAGE if needed.
-const bool GAS_USE_DIGITAL = false;        // true = use the module's DO pin (blue screw threshold) instead
-const int GAS_TRIGGER_LEVEL = LOW;         // DO level meaning "gas" (only used when GAS_USE_DIGITAL)
-const float GAS_ALERT_VOLTAGE = 1.2;       // alert at or above this sensor voltage
-const float GAS_CLEAR_VOLTAGE = 0.9;       // clear only below this (stops flickering)
-const int GAS_CONFIRM_CHECKS = 4;          // must hold for 4 checks in a row (2 s) to change state
+// MQ-9 - DIGITAL detection only
+// Gas is decided ONLY from the module's DO pin. The module compares the gas level
+// with the threshold set by its blue screw (potentiometer):
+//   DO = LOW  -> gas above the threshold (the module's DO LED lights up)
+//   DO = HIGH -> clean air
+// Calibrate after warm-up: in clean air turn the screw until the DO LED is just OFF,
+// then a lighter (gas only, no flame) near the sensor should turn it ON.
+// AO is still read, but only shown for information - it never triggers the alarm.
+const int GAS_TRIGGER_LEVEL = LOW;         // DO level meaning "gas" (HIGH if your module is inverted)
+const int GAS_CONFIRM_CHECKS = 4;          // DO must hold for 4 checks in a row (2 s) to change state
 const float GAS_DIVIDER_RATIO = 1.5;       // (10k + 20k) / 20k - converts ADC voltage back to sensor voltage
-const unsigned long GAS_WARMUP_MS = 180000;  // 3 min: output drifts while the heater warms up
+const unsigned long GAS_WARMUP_MS = 60000; // 1 min: ignore DO while the heater warms up
 
 // Timing
 const unsigned long SENSOR_INTERVAL = 5000;
@@ -262,13 +264,13 @@ void lcdMessage(const String &line1, const String &line2) {
 }
 
 // Normal screen:  "T:25.3C H:61%"  /  "Gas:OK  LOCKED"
-// Gas alert screen (takes priority): "!! GAS ALERT !!" / "MQ-9 1.85V"
+// Gas alert screen (takes priority): "!! GAS ALERT !!" / "Open windows!"
 void lcdStatus() {
   // Gas alert always wins, even over a door message
   if (gasDanger) {
     lcdMessageUntil = 0;
     lcdLine(0, "!! GAS ALERT !!");
-    lcdLine(1, "MQ-9 " + String(lastGasVoltage, 2) + "V");
+    lcdLine(1, "Open windows!");
     return;
   }
 
@@ -408,8 +410,12 @@ void checkRFID() {
 // 8. SENSORS (DHT22 + MQ-9)
 // ========================================
 
-// Reads the MQ-9 and updates gasDanger. Returns true when the alert state changed.
+// Reads the MQ-9 and updates gasDanger (from DO only). Returns true when the alert state changed.
 bool updateGas() {
+  // Digital output decides the alarm
+  lastGasDigital = digitalRead(MQ9_DO_PIN);
+
+  // Analog output: information only (shown in Serial / dashboard), never triggers the alarm.
   // Average 32 samples: a single ESP32 ADC reading is noisy (+/- 50 counts)
   long rawSum = 0;
   long mvSum = 0;
@@ -420,24 +426,16 @@ bool updateGas() {
   }
   lastGasRaw = rawSum / 32;                                            // 0-4095
   lastGasVoltage = (mvSum / 32.0) / 1000.0 * GAS_DIVIDER_RATIO;        // volts at the sensor's AO pin
-  lastGasDigital = digitalRead(MQ9_DO_PIN);
 
   bool wasWarm = gasWarmedUp;
   gasWarmedUp = millis() >= GAS_WARMUP_MS;
   if (gasWarmedUp && !wasWarm) {
-    logEvent("MQ-9 warmed up (" + String(lastGasVoltage, 2) + " V in clean air)");
+    logEvent(String("MQ-9 warmed up (DO ") + (lastGasDigital == GAS_TRIGGER_LEVEL ?
+             "= GAS - turn the blue screw until the DO LED is off)" : "= clean air)"));
   }
 
-  bool wantDanger;
-  if (!gasWarmedUp) {
-    wantDanger = false;
-  } else if (GAS_USE_DIGITAL) {
-    wantDanger = lastGasDigital == GAS_TRIGGER_LEVEL;
-  } else if (gasDanger) {
-    wantDanger = lastGasVoltage > GAS_CLEAR_VOLTAGE;      // stay in alert until clearly lower
-  } else {
-    wantDanger = lastGasVoltage >= GAS_ALERT_VOLTAGE;
-  }
+  // Alarm = DO pin at the trigger level (after warm-up)
+  bool wantDanger = gasWarmedUp && lastGasDigital == GAS_TRIGGER_LEVEL;
 
   // Only switch after the new state holds for several checks in a row
   static int confirmCount = 0;
@@ -450,8 +448,8 @@ bool updateGas() {
   }
   confirmCount = 0;
   gasDanger = wantDanger;
-  logEvent(String("*** GAS ") + (gasDanger ? "DETECTED" : "CLEARED") + " (" +
-           String(lastGasVoltage, 2) + " V) ***");
+  logEvent(String("*** GAS ") + (gasDanger ? "DETECTED" : "CLEARED") + " (DO " +
+           (lastGasDigital == HIGH ? "HIGH" : "LOW") + ") ***");
   return true;
 }
 
@@ -463,8 +461,10 @@ void printStatus() {
     Serial.printf("Temperature: %.1f C | Humidity: %.1f %%\n", lastTemperature, lastHumidity);
   }
   const char *gasNote = !gasWarmedUp ? " | warming up" : (gasDanger ? " | WARNING: GAS DETECTED" : "");
-  Serial.printf("MQ-9: raw %d | %.2f V (alert >= %.2f V) | DO %s%s\n", lastGasRaw, lastGasVoltage,
-                GAS_ALERT_VOLTAGE, lastGasDigital == HIGH ? "HIGH" : "LOW", gasNote);
+  Serial.printf("MQ-9: DO %s (%s)%s | AO %.2f V (info only)\n",
+                lastGasDigital == HIGH ? "HIGH" : "LOW",
+                lastGasDigital == GAS_TRIGGER_LEVEL ? "gas" : "clean air",
+                gasNote, lastGasVoltage);
   Serial.printf("Door: %s\n", doorUnlocked ? "UNLOCKED" : "LOCKED");
   Serial.printf("WiFi: %s | MQTT: %s\n",
                 WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "not connected",
@@ -491,7 +491,8 @@ void readSensors() {
     doc["humidity"] = round(humidity * 10) / 10.0;
   }
   doc["gas_raw"] = lastGasRaw;
-  doc["gas_voltage"] = round(lastGasVoltage * 100) / 100.0;
+  doc["gas_voltage"] = round(lastGasVoltage * 100) / 100.0;           // info only
+  doc["gas_detected_do"] = lastGasDigital == GAS_TRIGGER_LEVEL;      // raw DO reading
   doc["gasDanger"] = gasDanger;
   doc["gas_warmed_up"] = gasWarmedUp;
   doc["door_unlocked"] = doorUnlocked;
@@ -630,7 +631,7 @@ void setup() {
 
   Serial.println("LCD: ready (I2C 16/17)");
   Serial.println("DHT22: ready");
-  Serial.println("MQ-9: warming up (~3 min)");
+  Serial.println("MQ-9: warming up (~1 min), digital (DO) detection");
   Serial.println("Servo: ready");
   Serial.println("Commands: log | status | unlock | lock | clear");
 

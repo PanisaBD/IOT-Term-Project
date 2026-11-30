@@ -169,4 +169,4 @@ Wiring: HW-201 OUT → GPIO17, HC-SR04 Trig → GPIO23, Echo → GPIO24 (through
 | ESP32 `MQTT: failed, state -2` | wrong PC IP, or Windows Firewall blocks port 1883 |
 | Dashboard values don't change | hard refresh (Ctrl+Shift+R); check `mqtt_to_influx.py` window shows `Saved to InfluxDB` |
 | `KeyError: 'INFLUX_TOKEN'` | start the bridge with `start_pc.ps1` (it loads `.env`) |
-| MQ-9 barely reacts | MQ-9 VCC must be on **VIN (5 V)**, not 3V3; wait 3 min warm-up |
+| MQ-9 never / always alarms | detection uses the **DO** pin only: after the 1 min warm-up, turn the module's blue screw until the DO LED is just off in clean air. MQ-9 VCC must be on **VIN (5 V)** |
