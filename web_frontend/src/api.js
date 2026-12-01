@@ -25,19 +25,19 @@ export const fetchHealth = () => getJson("/api/health");
  * check_images is off by default: it makes the backend HEAD every image on
  * the Pi, which is slow when polling. Broken images are handled in the UI.
  */
-export const fetchDetections = ({ hours = 24, limit = 100, checkImages = false } = {}) =>
+export const fetchDetections = ({ hours = 0, limit = 100, checkImages = false } = {}) =>
   getJson(`/api/detections?hours=${hours}&limit=${limit}&check_images=${checkImages}`);
 
 /** GET /api/alerts — approach alerts from the HC-SR04 */
-export const fetchAlerts = ({ hours = 24, limit = 50 } = {}) =>
+export const fetchAlerts = ({ hours = 0, limit = 50 } = {}) =>
   getJson(`/api/alerts?hours=${hours}&limit=${limit}`);
 
 /** GET /api/access - RFID card scans from the ESP32 */
-export const fetchAccess = ({ hours = 24, limit = 50 } = {}) =>
+export const fetchAccess = ({ hours = 0, limit = 50 } = {}) =>
   getJson(`/api/access?hours=${hours}&limit=${limit}`);
 
 /** GET /api/sensors/latest */
-export const fetchLatestSensors = ({ hours = 24 } = {}) =>
+export const fetchLatestSensors = ({ hours = 0 } = {}) =>
   getJson(`/api/sensors/latest?hours=${hours}`);
 
 /**

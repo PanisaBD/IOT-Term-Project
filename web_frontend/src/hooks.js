@@ -36,7 +36,7 @@ export function usePolling(fetcher, intervalMs, deps = []) {
   return { data, error, loading, updatedAt, refresh: run };
 }
 
-/** Tiny hash router: #/ , #/visitors , #/notifications */
+/** Tiny hash router: #/ , #/visitors , #/activity */
 export function useHashRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, "") || "home";
   const [route, setRoute] = useState(read);

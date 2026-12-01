@@ -65,7 +65,7 @@ export const STAT_SENSORS = [
   },
 ];
 
-/** Boolean / 0-1 danger flags shown as alerts on the Notifications page. */
+/** Boolean / 0-1 danger flags shown as live alarms on the Activity Log page. */
 export const ALERT_SENSORS = [
   {
     id: "fire",

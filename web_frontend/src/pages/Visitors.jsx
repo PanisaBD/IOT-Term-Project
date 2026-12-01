@@ -6,8 +6,11 @@ import { fmtDate, fmtNum, fmtPercent, fmtTime, localDateKey, toDate } from "../f
 import DetectionImage from "../components/DetectionImage.jsx";
 import Lightbox from "../components/Lightbox.jsx";
 import Notice from "../components/Notice.jsx";
+import ShowMore from "../components/ShowMore.jsx";
 
+// hours: 0 = all history stored in InfluxDB
 const RANGES = [
+  { hours: 0, label: "All history" },
   { hours: 24, label: "Last 24 hours" },
   { hours: 72, label: "Last 3 days" },
   { hours: 168, label: "Last 7 days" },
@@ -50,7 +53,7 @@ const toMinutes = (hhmm) => {
 };
 
 export default function Visitors() {
-  const [hours, setHours] = useState(24);
+  const [hours, setHours] = useState(0);
   const [date, setDate] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -58,7 +61,7 @@ export default function Visitors() {
   const [showFilters, setShowFilters] = useState(false);
   const [lightbox, setLightbox] = useState(null);
 
-  const detections = usePolling(() => fetchDetections({ hours, limit: 500 }), 10000, [hours]);
+  const detections = usePolling(() => fetchDetections({ hours, limit: 5000 }), 10000, [hours]);
   const isMissing = useMissingImages();
 
   const visible = (detections.data?.detections ?? []).filter((d) => !isMissing(d));
@@ -136,7 +139,12 @@ export default function Visitors() {
 
       {filtered.length > 0 ? (
         <div className="visit-list">
-          {filtered.map((d) => {
+          <ShowMore
+            // reset the paging whenever the range or a filter changes
+            key={`${hours}|${date}|${from}|${to}|${onlyPeople}`}
+            items={filtered}
+            step={24}
+            render={(d) => {
             const dt = toDate(d.time);
             return (
               <article key={`${d.event_id ?? ""}-${d.time}`} className="card visit-card hover-float">
@@ -158,7 +166,8 @@ export default function Visitors() {
                 <CloudAnalysis analysis={d.cloud_analysis} pending={d.detected} time={d.time} />
               </article>
             );
-          })}
+            }}
+          />
         </div>
       ) : (
         <Notice error={detections.error}>

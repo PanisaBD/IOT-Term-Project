@@ -1,7 +1,7 @@
 const ITEMS = [
   { id: "home", href: "#/", icon: "🏠", label: "Home" },
   { id: "visitors", href: "#/visitors", icon: "👥", label: "Visitors" },
-  { id: "notifications", href: "#/notifications", icon: "🔔", label: "Notifications" },
+  { id: "activity", href: "#/activity", icon: "📋", label: "Activity Log" },
 ];
 
 export default function Nav({ current, health }) {

@@ -9,7 +9,7 @@ Styled after the Smart Home site in github.com/PanisaBD/embedded.
 |---|---|---|
 | **Home** (`#/`) | `/api/sensors/latest`, `/api/detections` | Temperature / humidity cards, people in view, visitors in last 24 h, latest Pi camera capture |
 | **Visitors** (`#/visitors`) | `/api/detections` | Detection history with annotated/original Pi images, filters by range, date, and time |
-| **Notifications** (`#/notifications`) | `/api/sensors/latest`, `/api/detections` | Fire / CO / smoke alarms, person-detected events |
+| **Activity Log** (`#/activity`) | `/api/sensors/latest`, `/api/detections`, `/api/alerts`, `/api/access` | Live fire / CO / smoke status, plus one timeline of camera, door-approach and RFID events with type, date, time and sort filters |
 
 The nav bar status pill polls `/api/health`. The pages poll every 5–10 seconds.
 

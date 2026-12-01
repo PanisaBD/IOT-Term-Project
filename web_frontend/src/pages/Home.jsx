@@ -11,14 +11,16 @@ import Notice from "../components/Notice.jsx";
 
 export default function Home() {
   const sensors = usePolling(() => fetchLatestSensors(), 5000);
-  const detections = usePolling(() => fetchDetections({ hours: 24, limit: 100 }), 5000);
+  const detections = usePolling(() => fetchDetections({ hours: 0, limit: 5000 }), 5000);
   const [lightbox, setLightbox] = useState(null);
 
   const isMissing = useMissingImages();
 
   const list = (detections.data?.detections ?? []).filter((d) => !isMissing(d));
   const latest = list[0];
-  const visitorsToday = list.filter((d) => d.detected).length;
+  const visitorsTotal = list.filter((d) => d.detected).length;
+  const dayAgo = Date.now() - 24 * 3600 * 1000;
+  const visitorsToday = list.filter((d) => d.detected && (toDate(d.time)?.getTime() ?? 0) >= dayAgo).length;
 
   return (
     <section className="pane pane--home">
@@ -77,10 +79,10 @@ export default function Home() {
         />
         <StatCard
           iconText="👥"
-          label="Visitors (24 h)"
-          value={detections.data ? visitorsToday : null}
+          label="Visitors (all history)"
+          value={detections.data ? visitorsTotal : null}
           decimals={0}
-          hint={detections.error ? "Backend unreachable" : "Loading…"}
+          hint={detections.error ? "Backend unreachable" : detections.data ? `${visitorsToday} in the last 24 h` : "Loading…"}
         />
       </div>
 
@@ -108,7 +110,7 @@ export default function Home() {
         </article>
       ) : (
         <Notice error={detections.error}>
-          {detections.loading ? "Loading camera data…" : "No detections from the Raspberry Pi in the last 24 hours."}
+          {detections.loading ? "Loading camera data…" : "No detections from the Raspberry Pi yet."}
         </Notice>
       )}
 

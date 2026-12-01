@@ -90,6 +90,11 @@ def serialize_value(value):
     return value
 
 
+def flux_start(hours: int) -> str:
+    """Flux range start: the last `hours` hours, or all history when hours == 0."""
+    return f"-{hours}h" if hours > 0 else "0"
+
+
 def image_filename(value) -> str | None:
     """MQTT events may contain a path; only the file name is used."""
     if not value:
@@ -129,8 +134,8 @@ def health_check():
 
 @app.get("/api/detections")
 def get_detections(
-    hours: int = Query(default=24, ge=1, le=720),
-    limit: int = Query(default=100, ge=1, le=500),
+    hours: int = Query(default=0, ge=0, le=87600, description="0 = all history"),
+    limit: int = Query(default=100, ge=1, le=5000),
     check_images: bool = Query(
         default=True,
         description="Kept for compatibility; availability now comes from the local image index"
@@ -139,7 +144,7 @@ def get_detections(
 
     flux_query = f'''
     from(bucket: "{INFLUX_BUCKET}")
-        |> range(start: -{hours}h)
+        |> range(start: {flux_start(hours)})
         |> filter(fn: (r) =>
             r._measurement == "human_detection"
         )
@@ -160,7 +165,7 @@ def get_detections(
 
         # Rekognition results for the same images, matched by event_id
         try:
-            analysis = {a["event_id"]: a for a in query_cloud_analysis(hours, 1000)}
+            analysis = {a["event_id"]: a for a in query_cloud_analysis(hours, 5000)}
         except Exception as error:
             logging.getLogger("api").warning("Cloud analysis query failed: %s", error)
             analysis = {}
@@ -234,7 +239,7 @@ CLOUD_ANALYSIS_FIELDS = (
 def query_cloud_analysis(hours: int, limit: int) -> list[dict]:
     flux_query = f'''
     from(bucket: "{INFLUX_BUCKET}")
-        |> range(start: -{hours}h)
+        |> range(start: {flux_start(hours)})
         |> filter(fn: (r) => r._measurement == "cloud_analysis")
         |> pivot(
             rowKey: ["_time"],
@@ -257,8 +262,8 @@ def query_cloud_analysis(hours: int, limit: int) -> list[dict]:
 
 @app.get("/api/cloud-analysis")
 def get_cloud_analysis(
-    hours: int = Query(default=24, ge=1, le=720),
-    limit: int = Query(default=100, ge=1, le=1000)
+    hours: int = Query(default=0, ge=0, le=87600, description="0 = all history"),
+    limit: int = Query(default=100, ge=1, le=5000)
 ):
     """AWS Rekognition results published on iot/cloud/rekognition."""
     try:
@@ -277,14 +282,14 @@ def get_cloud_analysis(
 
 @app.get("/api/access")
 def get_access(
-    hours: int = Query(default=24, ge=1, le=720),
-    limit: int = Query(default=50, ge=1, le=500)
+    hours: int = Query(default=0, ge=0, le=87600, description="0 = all history"),
+    limit: int = Query(default=50, ge=1, le=5000)
 ):
     """RFID card scans published by the ESP32 on iot/access/rfid."""
 
     flux_query = f'''
     from(bucket: "{INFLUX_BUCKET}")
-        |> range(start: -{hours}h)
+        |> range(start: {flux_start(hours)})
         |> filter(fn: (r) => r._measurement == "rfid_access")
         |> pivot(
             rowKey: ["_time"],
@@ -323,8 +328,8 @@ def get_access(
 
 @app.get("/api/alerts")
 def get_alerts(
-    hours: int = Query(default=24, ge=1, le=720),
-    limit: int = Query(default=50, ge=1, le=500)
+    hours: int = Query(default=0, ge=0, le=87600, description="0 = all history"),
+    limit: int = Query(default=50, ge=1, le=5000)
 ):
     """
     Approach alerts published by the Pi on iot/alerts/approach
@@ -333,7 +338,7 @@ def get_alerts(
 
     flux_query = f'''
     from(bucket: "{INFLUX_BUCKET}")
-        |> range(start: -{hours}h)
+        |> range(start: {flux_start(hours)})
         |> filter(fn: (r) => r._measurement == "approach_alert")
         |> pivot(
             rowKey: ["_time"],
@@ -380,7 +385,7 @@ SENSOR_MEASUREMENTS = ("environment", "motion", "ir_presence", "distance", "actu
 
 @app.get("/api/sensors/latest")
 def get_latest_sensors(
-    hours: int = Query(default=24, ge=1, le=720)
+    hours: int = Query(default=0, ge=0, le=87600, description="0 = all history")
 ):
     """
     Latest value of every field for each sensor measurement
@@ -402,7 +407,7 @@ def get_latest_sensors(
 
     flux_query = f'''
     from(bucket: "{INFLUX_BUCKET}")
-        |> range(start: -{hours}h)
+        |> range(start: {flux_start(hours)})
         |> filter(fn: (r) => {measurement_filter})
         |> last()
     '''
